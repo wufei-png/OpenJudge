@@ -68,22 +68,65 @@ class BibChecker:
     def parse_bib_file(self, bib_content: str) -> List[Reference]:
         """Parse BibTeX content and extract references."""
         references = []
-        entry_pattern = r"@(\w+)\s*\{\s*([^,]+)\s*,([^@]*)}"
-        entries = re.findall(entry_pattern, bib_content, re.DOTALL)
-
-        for _, key, fields in entries:
-            ref = self._parse_entry(key.strip(), fields)
+        entry_pattern = r"@\w+\s*\{\s*([^,\s]+)\s*,"
+        for match in re.finditer(entry_pattern, bib_content):
+            ref = self._parse_entry(match.group(1), bib_content, match.end())
             if ref:
                 references.append(ref)
         return references
 
-    def _parse_entry(self, key: str, fields: str) -> Optional[Reference]:
+    def _parse_entry(self, key: str, fields: str, pos: int) -> Optional[Reference]:
         """Parse a single BibTeX entry."""
 
+        values: Dict[str, str] = {}
+        field_pattern = re.compile(r"(?:\s|%[^\n]*\n)*,?(?:\s|%[^\n]*\n)*([\w-]+)\s*=\s*")
+        bare_pattern = re.compile(r"[^\s,}#]+")
+        continuation_pattern = re.compile(r"\s*#\s*")
+        while True:
+            match = field_pattern.match(fields, pos)
+            if not match:
+                break
+            name = match.group(1).lower()
+            pos = match.end()
+            if pos >= len(fields):
+                break
+            parts = []
+            while pos < len(fields):
+                delimiter = fields[pos]
+                if delimiter in '{"':
+                    start = pos + 1
+                    depth = 1
+                    pos = start
+                    while pos < len(fields):
+                        char = fields[pos]
+                        if char == "\\":
+                            pos += 2
+                            continue
+                        if delimiter == "{" and char == "{":
+                            depth += 1
+                        elif char == ("}" if delimiter == "{" else '"'):
+                            depth -= 1
+                            if depth == 0:
+                                break
+                        pos += 1
+                    if depth:
+                        break
+                    parts.append(fields[start:pos])
+                    pos += 1
+                else:
+                    match = bare_pattern.match(fields, pos)
+                    if not match:
+                        break
+                    parts.append(match.group())
+                    pos = match.end()
+                continuation = continuation_pattern.match(fields, pos)
+                if not continuation:
+                    break
+                pos = continuation.end()
+            values.setdefault(name, "".join(parts).strip())
+
         def extract_field(name: str) -> Optional[str]:
-            pattern = rf'{name}\s*=\s*[{{"](.*?)[}}"]'
-            match = re.search(pattern, fields, re.IGNORECASE | re.DOTALL)
-            return match.group(1).strip() if match else None
+            return values.get(name)
 
         title = extract_field("title")
         if not title:
