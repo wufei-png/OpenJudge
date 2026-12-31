@@ -19,7 +19,7 @@ class ObjectiveScorer:
 
     Metrics computed per model:
       - verification_rate / overall_accuracy: verified / total  (all fields match)
-      - hallucination_rate: not_found / total
+      - hallucination_rate: (suspect + not_found) / total
       - Per-field accuracy: title / author / year / DOI accuracy
       - avg_confidence: mean confidence of verified refs
       - completeness: ratio of refs that have DOI, year, and authors filled
@@ -64,6 +64,7 @@ class ObjectiveScorer:
         # Per-discipline accumulators
         disc_totals: Dict[str, int] = defaultdict(int)
         disc_verified: Dict[str, int] = defaultdict(int)
+        disc_hallucinations: Dict[str, int] = defaultdict(int)
         disc_confidence_sum: Dict[str, float] = defaultdict(float)
         disc_confidence_count: Dict[str, int] = defaultdict(int)
 
@@ -103,8 +104,10 @@ class ObjectiveScorer:
                         disc_confidence_count[disc] += 1
                 elif vr.status == VerificationStatus.SUSPECT:
                     suspect += 1
+                    disc_hallucinations[disc] += 1
                 elif vr.status == VerificationStatus.NOT_FOUND:
                     not_found += 1
+                    disc_hallucinations[disc] += 1
                 else:
                     errors += 1
 
@@ -143,7 +146,7 @@ class ObjectiveScorer:
                 total_refs=dt,
                 verified=dv,
                 verification_rate=dv / dt if dt > 0 else 0.0,
-                hallucination_rate=(dt - dv) / dt if dt > 0 else 0.0,
+                hallucination_rate=disc_hallucinations[disc] / dt if dt > 0 else 0.0,
                 avg_confidence=d_conf,
             )
 

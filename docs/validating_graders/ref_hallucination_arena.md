@@ -279,6 +279,8 @@ Each reference receives one of four verification statuses:
 | **NOT_FOUND** | No match in any database | Likely a fabricated reference, or a real paper with incorrect metadata |
 | **ERROR** | Verification failed | API timeout, rate limiting, or network issues |
 
+For each query, discipline, and model, the **hallucination rate** is `(SUSPECT + NOT_FOUND) / total references`. Verification errors count toward the total only.
+
 Note: Under the current strict verification logic, a reference is only marked VERIFIED when **all** provided fields (title, author, year) exactly match a real paper. Partial matches (e.g., correct title but wrong authors) are counted as NOT_FOUND with match details preserved for per-field accuracy analysis.
 
 ### Common Hallucination Patterns
