@@ -202,28 +202,31 @@ class TexPackageProcessor:
             return f"% [Circular reference: {main_path}]\n"
 
         visited.add(main_path)
-        content = self._load_file(main_path)
-        current_dir = os.path.dirname(main_path)
+        try:
+            content = self._load_file(main_path)
+            current_dir = os.path.dirname(main_path)
 
-        def resolve_include(match: re.Match) -> str:
-            include_name = match.group(1).strip()
-            if not include_name.endswith(".tex"):
-                include_name += ".tex"
+            def resolve_include(match: re.Match) -> str:
+                include_name = match.group(1).strip()
+                if not include_name.endswith(".tex"):
+                    include_name += ".tex"
 
-            for search_path in [
-                os.path.join(current_dir, include_name),
-                os.path.join(base_dir, include_name),
-            ]:
-                if os.path.exists(search_path):
-                    included = self._merge_tex_content(search_path, base_dir, visited)
-                    return f"% === BEGIN: {include_name} ===\n{included}\n% === END: {include_name} ===\n"
+                for search_path in [
+                    os.path.join(current_dir, include_name),
+                    os.path.join(base_dir, include_name),
+                ]:
+                    if os.path.exists(search_path):
+                        included = self._merge_tex_content(search_path, base_dir, visited)
+                        return f"% === BEGIN: {include_name} ===\n{included}\n% === END: {include_name} ===\n"
 
-            return f"% [File not found: {include_name}]\n"
+                return f"% [File not found: {include_name}]\n"
 
-        content = self.INPUT_PATTERN.sub(resolve_include, content)
-        content = self.INCLUDE_PATTERN.sub(resolve_include, content)
+            content = self.INPUT_PATTERN.sub(resolve_include, content)
+            content = self.INCLUDE_PATTERN.sub(resolve_include, content)
 
-        return content
+            return content
+        finally:
+            visited.remove(main_path)
 
     def _cleanup(self):
         """Clean up temporary directory."""
